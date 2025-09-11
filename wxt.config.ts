@@ -6,7 +6,7 @@ export default defineConfig({
   manifest: {
     name: 'Sumit',
     description: 'Read and generate content from web pages using AI',
-    permissions: ['activeTab', 'storage', 'scripting'],
+    permissions: ['activeTab', 'storage', 'scripting', 'tabs'],
     host_permissions: ['<all_urls>'],
     action: {
       default_popup: 'popup.html',

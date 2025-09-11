@@ -2,7 +2,7 @@
   "name": "sumit",
   "description": "Read and generate content from web pages using AI",
   "private": true,
-  "version": "0.0.6",
+  "version": "0.0.9",
   "type": "module",
   "scripts": {
     "dev": "wxt",
@@ -17,7 +17,6 @@
   "dependencies": {
     "clsx": "^2.1.1",
     "lucide-react": "^0.543.0",
-    "openai": "^5.20.1",
     "react": "^19.1.1",
     "react-dom": "^19.1.1",
     "tailwind-merge": "^3.3.1"

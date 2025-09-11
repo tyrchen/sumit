@@ -1,7 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Settings, Loader2 } from 'lucide-react';
 import { getApiKey, getActions } from '@/utils/storage';
-import { generateContent } from '@/utils/openai';
 import type { Action } from '@/types';
 
 function App() {
@@ -28,6 +27,20 @@ function App() {
         throw new Error('No active tab found');
       }
 
+      // Try to inject content script first if not already injected
+      try {
+        await browser.scripting.executeScript({
+          target: { tabId: tab.id },
+          files: ['content-scripts/content.js']
+        });
+      } catch (injectionError) {
+        // Content script might already be injected, continue
+        console.log('Content script may already be injected:', injectionError);
+      }
+
+      // Small delay to ensure content script is ready
+      await new Promise(resolve => setTimeout(resolve, 100));
+
       const response = await browser.tabs.sendMessage(tab.id, { action: 'extractContent' });
       if (response?.content) {
         return response.content;
@@ -40,7 +53,10 @@ function App() {
   };
 
   const handleActionClick = async (actionId: string) => {
-    if (!apiKey) return;
+    if (!apiKey) {
+      alert('Please set your OpenAI API key in the settings');
+      return;
+    }
     
     setProcessingAction(actionId);
     setIsLoading(true);
@@ -55,25 +71,38 @@ function App() {
         throw new Error('Action not found');
       }
 
-      // Generate content using OpenAI
-      const generated = await generateContent(apiKey, content, action);
-      
+      // Send to background script for OpenAI generation
+      const response = await browser.runtime.sendMessage({
+        action: 'generateContent',
+        pageContent: content,
+        actionData: action
+      });
+
+      if (!response || !response.success) {
+        throw new Error(response?.error || 'Failed to generate content - no response from background script');
+      }
+
       // Send to content script to show in side panel
       const [tab] = await browser.tabs.query({ active: true, currentWindow: true });
       if (tab.id) {
-        await browser.tabs.sendMessage(tab.id, {
-          action: 'showResult',
-          result: generated,
-          actionName: action.name
-        });
+        try {
+          await browser.tabs.sendMessage(tab.id, {
+            action: 'showResult',
+            result: response.result,
+            actionName: action.name
+          });
+        } catch (err) {
+          console.error('Error showing result:', err);
+          // Still close popup even if side panel fails
+        }
       }
       
       // Close popup after successful generation
       window.close();
     } catch (error) {
       console.error('Error:', error);
+      alert(error instanceof Error ? error.message : 'An error occurred. Please try again.');
       setProcessingAction(null);
-    } finally {
       setIsLoading(false);
     }
   };
